@@ -241,11 +241,124 @@
     const range = muse.offsetHeight - window.innerHeight;
     if (range <= 0) return;
     const p = -r.top / range;
-    const want = p > 0.15 && p < 1.3;
+    const want = p > 0.12 && p < 0.92;
     if (want !== scrollOpen) { scrollOpen = want; setMuse(); }
   };
   window.addEventListener('scroll', onMuseScroll, { passive: true });
   onMuseScroll();
+
+  /* ---------- Muse: the whole section gathers from particles as you scroll in, and scatters as you leave ---------- */
+  (() => {
+    const stageM = muse.querySelector('.muse__stage');
+    const cv = muse.querySelector('.muse__canvas');
+    document.body.appendChild(cv);             // fixed, full-viewport layer so particles can cross section edges
+    const srcs = [muse.querySelector('.muse__fig img'), ...muse.querySelectorAll('.col')];
+    const texts = [muse.querySelector('.eyebrow'), muse.querySelector('.muse__name'), muse.querySelector('.muse__panel')];
+    const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * k);
+    const amount = () => {                       // 0 = scattered, 1 = solid
+      const r = muse.getBoundingClientRect(), vh = window.innerHeight, span = vh * 0.62;
+      const inA = (vh - r.top) / span, outA = r.bottom / span;
+      return Math.max(0, Math.min(1, inA, outA));
+    };
+    const setTexts = a => texts.forEach(el => { if (el) el.style.opacity = ease((a - 0.72) / 0.28).toFixed(3); });
+    if (reduce) {
+      const f = () => { const a = amount(); muse.style.setProperty('--m', a); setTexts(a); srcs.forEach(i => i.style.opacity = a.toFixed(2)); };
+      window.addEventListener('scroll', f, { passive: true }); f(); return;
+    }
+    let M = null, mctx = null, MW = 0, MH = 0, mbuf = null, m32 = null, mkey = '', shown = 1, mraf = 0, mclock = 0, mlast = 0, near = false;
+    const keyOf = () => { const sr = stageM.getBoundingClientRect(); return [window.innerWidth, window.innerHeight, Math.round(sr.width), Math.round(sr.height), ...srcs.map(i => { const r = i.getBoundingClientRect(); return [Math.round(r.left - sr.left), Math.round(r.top - sr.top), Math.round(r.width), Math.round(r.height)].join(':'); })].join(); };
+    const buildM = () => {
+      const sr = stageM.getBoundingClientRect();
+      MW = window.innerWidth; MH = window.innerHeight;
+      if (!MW || !MH) return false;
+      cv.width = MW; cv.height = MH; mctx = cv.getContext('2d');
+      let area = 0; const boxes = [];
+      for (const im of srcs) {
+        if (!im.complete || !im.naturalWidth) continue;
+        const r = im.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4 || getComputedStyle(im).display === 'none') continue;
+        boxes.push({ im, x: Math.round(r.left - sr.left), y: Math.round(r.top - sr.top), w: Math.round(r.width), h: Math.round(r.height) });
+        area += r.width * r.height;
+      }
+      if (!boxes.length) return false;
+      const c = Math.max(2, Math.round(Math.sqrt(area / 65000)));
+      const hx = [], hy = [], col = [], al = [];
+      for (const b of boxes) {
+        const off = document.createElement('canvas'); off.width = b.w; off.height = b.h;
+        const o = off.getContext('2d'); o.drawImage(b.im, 0, 0, b.w, b.h);
+        const d = o.getImageData(0, 0, b.w, b.h).data;
+        for (let y = 0; y < b.h; y += c) for (let x = 0; x < b.w; x += c) {
+          const i = (Math.min(b.h - 1, y + (c >> 1)) * b.w + Math.min(b.w - 1, x + (c >> 1))) * 4;
+          if (d[i + 3] < 40) continue;
+          if (d[i] > 247 && d[i + 1] > 247 && d[i + 2] > 247) continue;   // skip the white mist, it blends into the silver ground
+          hx.push(b.x + x); hy.push(b.y + y); col.push(d[i] | (d[i + 1] << 8) | (d[i + 2] << 16)); al.push(d[i + 3]);
+        }
+      }
+      const n = hx.length, far = Math.hypot(MW, MH);
+      M = { n, c, hx: Float32Array.from(hx), hy: Float32Array.from(hy), col: Uint32Array.from(col), al: Uint8Array.from(al),
+        sx: new Float32Array(n), sy: new Float32Array(n), curl: new Float32Array(n), ph: new Float32Array(n), amp: new Float32Array(n), d: new Float32Array(n) };
+      for (let i = 0; i < n; i++) {
+        // each particle starts somewhere across (and beyond) the screen
+        const ang = Math.random() * Math.PI * 2, rad = far * (0.35 + Math.random() * 0.75);
+        M.sx[i] = MW / 2 + Math.cos(ang) * rad - M.hx[i];
+        M.sy[i] = MH / 2 + Math.sin(ang) * rad - M.hy[i];   // relative to the stage's resting place
+        M.curl[i] = (Math.random() - 0.5) * 0.45;
+        M.ph[i] = Math.random() * Math.PI * 2;
+        M.amp[i] = 10 + Math.random() * 22;
+        M.d[i] = Math.random() * 0.35;
+      }
+      mbuf = mctx.createImageData(MW, MH); m32 = new Uint32Array(mbuf.data.buffer);
+      mkey = keyOf();
+      return true;
+    };
+    const drawM = a => {
+      m32.fill(0);
+      const so = stageM.getBoundingClientRect(), ox = so.left, oy = so.top;
+      const tm = mclock / 1000, n = M.n, c = M.c, sp = 1 - a;    // sp: how scattered the section is
+      for (let i = 0; i < n; i++) {
+        const e = ease((sp - M.d[i]) / 0.65 + 0.0001);
+        let al = M.al[i];
+        if (e > 0.7) al = (al * (1 - (e - 0.7) / 0.3)) | 0;
+        if (al < 4) continue;
+        let x = M.hx[i] + ox, y = M.hy[i] + oy;
+        if (e > 0) {
+          const bow = Math.sin(Math.PI * e) * M.curl[i];
+          const w = M.amp[i] * Math.sin(Math.PI * Math.min(1, e * 1.4));
+          x += M.sx[i] * e - M.sy[i] * bow + Math.sin(tm * 1.7 + M.ph[i] + M.hy[i] * 0.018) * w;
+          y += M.sy[i] * e + M.sx[i] * bow + Math.cos(tm * 1.3 + M.ph[i] + M.hx[i] * 0.018) * w;
+        }
+        const s = e > 0.01 ? Math.max(1, Math.round(c * (1 - e * 0.45))) : c;
+        const x0 = x | 0, y0 = y | 0;
+        if (x0 >= MW || y0 >= MH || x0 + s <= 0 || y0 + s <= 0) continue;
+        const v = M.col[i] | (al << 24);
+        const xa = x0 < 0 ? 0 : x0, xb = Math.min(MW, x0 + s), ya = y0 < 0 ? 0 : y0, yb = Math.min(MH, y0 + s);
+        for (let yy = ya; yy < yb; yy++) { const row = yy * MW; for (let xx = xa; xx < xb; xx++) m32[row + xx] = v; }
+      }
+      mctx.putImageData(mbuf, 0, 0);
+    };
+    const frameM = now => {
+      mraf = 0;
+      const dt = Math.min(50, now - (mlast || now)); mlast = now; mclock += dt;
+      const target = amount();
+      shown += (target - shown) * 0.18;                         // a little lag so it feels fluid under the wheel
+      if (Math.abs(target - shown) < 0.002) shown = target;
+      setTexts(shown);
+      if (shown >= 0.999) {                                     // solid: show the real, crisp images
+        muse.classList.remove('is-particles'); if (mctx) mctx.clearRect(0, 0, MW, MH); cv.style.visibility = 'hidden';
+      } else {
+        if (!M || keyOf() !== mkey) { muse.classList.remove('is-particles'); if (!buildM()) { if (near) mraf = requestAnimationFrame(frameM); return; } }
+        drawM(shown); muse.classList.add('is-particles'); cv.style.visibility = '';
+      }
+      if (near) mraf = requestAnimationFrame(frameM); else { mlast = 0; if (mctx) mctx.clearRect(0, 0, MW, MH); }
+    };
+    new IntersectionObserver(es => {
+      near = es[0].isIntersecting;
+      if (near && !mraf) mraf = requestAnimationFrame(frameM);
+    }, { rootMargin: '25% 0px 25% 0px' }).observe(muse);
+    shown = amount();
+    setTexts(shown);
+    window.addEventListener('resize', () => { M = null; });
+  })();
 
   /* ---------- Line-up carousel ---------- */
   const car = document.querySelector('.car');

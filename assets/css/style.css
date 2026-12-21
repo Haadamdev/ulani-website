@@ -154,7 +154,7 @@ section{position:relative}
 .cards p{font-size:clamp(17px,1.3vw,20px);line-height:1.25;margin-top:2px}
 
 /* ---------- 02 Muse ---------- */
-.muse{height:150vh;background:var(--silver)}
+.muse{height:170vh;background:var(--silver)}
 .muse__stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--silver)}
 .muse .eyebrow{position:absolute;top:calc(var(--nav-h) + 24px);left:0;right:0}
 .col{position:absolute;top:calc(var(--nav-h) + 120px);bottom:110px;height:auto;width:auto;max-height:calc(100% - var(--nav-h) - 230px);z-index:2}
@@ -383,3 +383,8 @@ html.lenis,html.lenis body{height:auto}
   .join__horn--l{left:-14%}.join__horn--r{right:-14%}
   .join__inner{width:min(600px,100% - 260px)}
 }
+
+/* Muse particle assembly */
+.muse__canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:60;pointer-events:none}
+.muse.is-particles .muse__fig img,.muse.is-particles .col{opacity:0}
+.muse .eyebrow,.muse__name,.muse__panel{transition:opacity .2s linear}
