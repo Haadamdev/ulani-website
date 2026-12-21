@@ -59,12 +59,14 @@
     <div class="deco deco--tl" aria-hidden="true"><span class="line"></span><svg class="spark tw"><use href="#spark"/></svg></div>
     <div class="deco deco--tr" aria-hidden="true"><span class="line"></span><svg class="spark tw d2"><use href="#spark"/></svg></div>
 
-    <div class="hero__globe"><img src="assets/img/hero-globe.webp" alt="A beaded globe with Africa set in pearls, ringed by beaded flowers in red, black, cream and gold" width="2000" height="1699" fetchpriority="high"></div>
-
-    <div class="hero__reveal">
-      <img class="r r1" src="assets/logo/stacked-onyx.svg" alt="ULANI" width="300" height="207">
-      <p class="r r2 presents">Presents</p>
-      <h1 class="title"><span class="r r3">An African</span> <span class="r r4">Cultural</span> <span class="r r5">Experience</span></h1>
+    <div class="hero__globe" id="globe" tabindex="0" role="button" aria-pressed="false" aria-label="Reveal the festival title">
+      <div class="hero__reveal">
+        <img class="r r1" src="assets/logo/stacked-onyx.svg" alt="ULANI" width="300" height="207">
+        <p class="r r2 presents">Presents</p>
+        <h1 class="title"><span class="r r3">An African</span> <span class="r r4">Cultural</span> <span class="r r5">Experience</span></h1>
+      </div>
+      <img class="hero__img" src="assets/img/hero-globe.webp" alt="A beaded globe with Africa set in pearls, ringed by beaded flowers in red, black, cream and gold" width="2000" height="1699" fetchpriority="high">
+      <canvas class="hero__canvas" aria-hidden="true"></canvas>
     </div>
 
     <div class="hero__foot">
@@ -78,7 +80,7 @@
       <div class="side side--r" aria-hidden="true"><span class="line"></span><svg class="spark tw d4"><use href="#spark"/></svg></div>
       <p class="values">Joy <b>.</b> Culture <b>.</b> Freedom <b>.</b> Heritage <b>.</b> Future</p>
     </div>
-    <p class="hero__hint" aria-hidden="true">Move to reveal</p>
+    <p class="hero__hint" aria-hidden="true">Hover the globe</p>
   </div>
 </section>
 
@@ -212,11 +214,15 @@
       <li>Legacy &amp; Education</li><li>Sound &amp; Performance</li><li>Fashion · Beauty · Design</li>
       <li>Food &amp; Hospitality</li><li>Tech &amp; Connectivity</li><li>Community Access</li>
     </ul>
+    <div class="join__bandrow">
+    <span class="join__side" aria-hidden="true"></span>
     <div class="band band--dark" aria-hidden="true">
       <span class="band__rule band__rule--t"></span><span class="band__rule band__rule--b"></span>
       <svg class="spark s1 tw"><use href="#spark"/></svg><svg class="spark s2 tw d2"><use href="#spark"/></svg>
       <svg class="spark s3 tw d3"><use href="#spark"/></svg><svg class="spark s4 tw d4"><use href="#spark"/></svg>
       <img src="assets/img/adinkra-band.png" alt="" width="3154" height="466" loading="lazy">
+    </div>
+    <span class="join__side" aria-hidden="true"></span>
     </div>
     <p class="values">Joy <b>.</b> Culture <b>.</b> Freedom <b>.</b> Heritage <b>.</b> Future</p>
   </div>
@@ -241,6 +247,7 @@
 
 <script src="assets/js/gsap.min.js"></script>
 <script src="assets/js/ScrollTrigger.min.js"></script>
+<script src="assets/js/lenis.min.js"></script>
 <script src="assets/js/main.js"></script>
 </body>
 </html>
